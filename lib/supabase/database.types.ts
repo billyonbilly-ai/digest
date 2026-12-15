@@ -225,6 +225,7 @@ export type Database = {
           onboarded_at: string | null
           onboarding_step: number
           timezone: string
+          x_context: Json | null
           x_handle: string | null
         }
         ComputedFields: never
@@ -236,6 +237,7 @@ export type Database = {
           onboarded_at?: string | null
           onboarding_step?: number
           timezone?: string
+          x_context?: Json | null
           x_handle?: string | null
         }
         Update: {
@@ -246,6 +248,7 @@ export type Database = {
           onboarded_at?: string | null
           onboarding_step?: number
           timezone?: string
+          x_context?: Json | null
           x_handle?: string | null
         }
         Relationships: []

@@ -1,6 +1,9 @@
 // Everything that isn't a secret. Secrets live in lib/env.ts.
 export const config = {
   models: { writer: "gemini-3.8-flash", light: "gemini-3.5-flash-lite" },
+  // Hard daily request caps, under the free tier's per-project limits
+  // (about 20 a day on Flash, 500 on Flash-Lite).
+  gemini: { dailyRequestCaps: { writer: 15, light: 100 } },
   x: {
     requestIntervalMs: 5200, // free accounts: 1 request per 5s; lower after first payment
     dailyPostCap: 200, // hard limit for digests, about $0.90 a month (15 credits a post)

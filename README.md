@@ -12,4 +12,6 @@ npm run dev         # local app, uses sample X data
 npm run lint
 npm run typecheck
 npm test
+npm run auth:check        # with dev running: sign-in flow at 390px, throwaway user
+npm run onboarding:check  # with dev running: onboarding at 390px, throwaway user, sample X data
 ```

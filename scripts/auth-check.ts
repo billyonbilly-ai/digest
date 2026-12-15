@@ -71,8 +71,9 @@ async function main() {
 
     // Right password: lands on Today, signed in.
     await signIn(page, email, password);
-    await page.waitForURL(`${BASE}/`, { timeout: 15_000 });
-    record("Sign in lands on Today", new URL(page.url()).pathname === "/");
+    // A new account goes on to onboarding (Today redirects there).
+    await page.waitForURL(`${BASE}/onboarding`, { timeout: 15_000 });
+    record("Sign in lands on onboarding for a new account", new URL(page.url()).pathname === "/onboarding");
 
     // Session cookie survives closing the app (persistent, not session-only).
     const cookies = await context.cookies();
@@ -93,7 +94,7 @@ async function main() {
 
     // Signed in: /login sends you back to the app.
     await page2.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-    record("Signed in, /login redirects to Today", new URL(page2.url()).pathname === "/");
+    record("Signed in, /login redirects into the app", ["/", "/onboarding"].includes(new URL(page2.url()).pathname));
 
     // Sign out.
     await page2.goto(`${BASE}/settings`, { waitUntil: "networkidle" });

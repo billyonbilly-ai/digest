@@ -81,6 +81,32 @@
   }
 }
 
+/*
+ * Interest bubbles: the one playful moment. They settle in with a small
+ * overshoot, staggered, and spring when tapped (see interest-bubbles.tsx).
+ */
+@keyframes bubble-settle {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.035);
+  }
+  80% {
+    transform: translateY(1px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bubble-settle {
+  animation: bubble-settle 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Only the interest bubbles move; everything stops for reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
