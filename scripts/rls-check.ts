@@ -133,6 +133,25 @@ async function main() {
       .insert({ user_id: a.id, usage_date: "2026-12-16", provider: "twitterapi", purpose: "digest", units: 1 });
     record("A writes usage: refused", ...refusedWith(aUsage.error, DENIED));
 
+    // --- Usage caps hold under concurrency --------------------------------
+    const usageKey = { p_user_id: b.id, p_usage_date: "2026-12-15", p_provider: "twitterapi", p_purpose: "digest" };
+    const attempts = await Promise.all(
+      Array.from({ length: 12 }, () => admin.rpc("reserve_usage", { ...usageKey, p_units: 300, p_cap: 3000 })),
+    );
+    const granted = attempts.filter((r) => r.data === true).length;
+    record("12 parallel 300-credit reservations, cap 3000: exactly 10 granted", granted === 10, `${granted} granted`);
+    await admin.rpc("settle_usage", { ...usageKey, p_reserved: 300, p_actual: 45 });
+    const afterSettle = await admin.from("api_usage").select("units, calls").match({ user_id: b.id, usage_date: "2026-12-15" }).single();
+    record(
+      "Settling a 300 reservation at 45 frees the difference",
+      afterSettle.data?.units === 2745 && afterSettle.data?.calls === 1,
+      JSON.stringify(afterSettle.data),
+    );
+    const userReserve = await b.client.rpc("reserve_usage", { ...usageKey, p_units: 0, p_cap: 1_000_000 });
+    record("A signed-in user can't call reserve_usage", ...refusedWith(userReserve.error, DENIED));
+    const userSettle = await b.client.rpc("settle_usage", { ...usageKey, p_reserved: 3000, p_actual: 0 });
+    record("A signed-in user can't call settle_usage", ...refusedWith(userSettle.error, DENIED));
+
     // --- Signed-out visitors see nothing ----------------------------------
     const anon = newClient();
     const anonDigests = await anon.from("digests").select("id");

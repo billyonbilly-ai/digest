@@ -255,7 +255,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      reserve_usage: {
+        Args: {
+          p_cap: number
+          p_provider: string
+          p_purpose: string
+          p_units: number
+          p_usage_date: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      settle_usage: {
+        Args: {
+          p_actual: number
+          p_calls?: number
+          p_provider: string
+          p_purpose: string
+          p_reserved: number
+          p_usage_date: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
