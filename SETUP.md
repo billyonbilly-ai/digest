@@ -10,9 +10,21 @@ Four things: Supabase settings, the migrations, the cron job and the Vercel depl
 4. Create your account in the app.
 5. Then, in **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**, so nobody else can spend your credits. The sign-up page will show a plain message saying sign-ups are closed.
 
-To reset a forgotten password: `npm run password:reset -- --email=<email>` _(phase 1)_.
+To reset a forgotten password: `npm run password:reset -- --email=<email>`. It asks for the new password without showing it.
 
-## 2. Migrations _(phase 1)_
+## 2. Migrations
+
+The schema lives in `supabase/migrations/`. Apply it with the Supabase CLI (installed with `npm install`):
+
+```bash
+npx supabase login                         # once, opens your browser
+npx supabase link <project-ref>            # the ref is in your project URL
+npx supabase db push --remote --dry-run    # shows what would run
+npx supabase db push --remote              # applies it
+npm run db:types                           # regenerates lib/supabase/database.types.ts
+```
+
+Then check that row level security holds: `npm run rls:check` creates two throwaway users, checks that neither can read or change the other's rows, and deletes them.
 
 ## 3. Cron _(phase 4)_
 
