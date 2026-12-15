@@ -1,26 +1,94 @@
 @import "tailwindcss";
 
+/*
+ * Dusk palette. Light: cool pale grey. Dark: deep ink blue.
+ * One warm lamp accent, used sparingly. All text pairs meet WCAG AA:
+ * ink ≥14:1, muted ≥5.9:1, accent ≥5.6:1 against the background.
+ * Muted also serves as the border for form controls (≥3:1).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  color-scheme: light dark;
+  --bg: #eef1f5;
+  --surface: #f8f9fb;
+  --ink: #172030;
+  --muted: #525c6e;
+  --accent: #8f4f06;
+  --rule: #cfd6e0;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0e1524;
+    --surface: #141d30;
+    --ink: #e6e9ef;
+    --muted: #a2acbd;
+    --accent: #f2b55f;
+    --rule: #2a3550;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-rule: var(--rule);
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  /* Essay body: 19px with generous leading. */
+  --text-essay: 1.1875rem;
+  --text-essay--line-height: 1.65;
+  /* About 65 characters, measured in the element's own font. */
+  --container-measure: 65ch;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+}
+
+/* Only the interest bubbles move; everything stops for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
