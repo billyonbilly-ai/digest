@@ -1,7 +1,7 @@
 // Turns the cleaned items into the essay: one writer call with structured
 // output, then the citation check, with one repair call for paragraphs that
 // lost all their sources.
-import "server-only";
+import "@/lib/server-only";
 import { z } from "zod";
 import { generateStructured, type ModelRole } from "@/lib/gemini";
 import type { SourceItem } from "@/lib/sources/types";

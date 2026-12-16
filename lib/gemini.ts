@@ -1,4 +1,4 @@
-import "server-only";
+import "@/lib/server-only";
 import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { config } from "@/lib/config";

@@ -1,4 +1,4 @@
-import "server-only";
+import "@/lib/server-only";
 import { config } from "@/lib/config";
 import { serverEnv } from "@/lib/env";
 import type { Meter } from "@/lib/usage";

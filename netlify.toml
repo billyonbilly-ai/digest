@@ -1,0 +1,14 @@
+# Netlify settings that belong with the code. Secrets are NOT set here:
+# variables in this file don't reach functions. Set all six from
+# .env.example in the Netlify UI (Site configuration > Environment variables).
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  # Next.js builds NEXT_PUBLIC_ values into the app on purpose; both are
+  # public by design. Every other secret is still scanned for.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+
+[functions]
+  node_bundler = "esbuild"

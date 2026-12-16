@@ -1,4 +1,4 @@
-import "server-only";
+import "@/lib/server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 

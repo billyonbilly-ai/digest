@@ -16,3 +16,31 @@ grant select (
   window_start, window_end, content, sources, error, read_at,
   created_at, finished_at
 ) on public.digests to authenticated;
+
+-- Runs now happen in a Netlify background function (up to 15 minutes), so
+-- a job counts as crashed after 16 minutes, matching lib/config.ts. Same
+-- body as before; only the default changes.
+create or replace function public.digest_work_waiting(
+  p_stale_after_minutes integer default 16,
+  p_max_attempts integer default 3
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+           select 1 from public.profiles
+            where onboarded_at is not null and next_run_at <= now()
+         )
+      or exists (
+           select 1 from public.digests
+            where status = 'pending' and attempts < p_max_attempts
+         )
+      or exists (
+           select 1 from public.digests
+            where status = 'running'
+              and locked_at < now() - make_interval(mins => p_stale_after_minutes)
+         );
+$$;

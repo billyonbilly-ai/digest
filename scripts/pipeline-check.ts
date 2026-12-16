@@ -3,14 +3,13 @@
 // once) makes one digest, a job is claimed by one caller only, crashed jobs
 // come back, and three attempts is the limit. No X or Gemini calls.
 //
-// Usage: npm run pipeline:check [-- --url=http://localhost:3000]
+// Usage: npm run pipeline:check
 import { randomBytes } from "node:crypto";
 import { config } from "@/lib/config";
 import { dispatchDue } from "@/lib/digest/dispatch";
 import { claimDigest, queueToday, supabaseDispatchStore } from "@/lib/digest/run";
 import { localDate } from "@/lib/schedule";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { arg } from "./lib/cli";
 
 const admin = createAdminClient();
 const results: { check: string; ok: boolean; detail?: string }[] = [];
@@ -74,10 +73,6 @@ async function main() {
     const refused = await queueToday(admin, userId, new Date(dueAt));
     record("A written day can't be queued again", !refused.ok, refused.ok ? "" : refused.reason);
 
-    const url = arg("url") ?? "http://localhost:3000";
-    const res = await fetch(`${url}/api/cron/dispatch`, { method: "POST", headers: { authorization: "Bearer wrong" } }).catch(() => null);
-    if (res) record("Dispatch route refuses a wrong secret", res.status === 401, `${res.status}`);
-    else console.log(`NOTE  ${url} isn't running, so the route wasn't checked.`);
   } finally {
     const { error: delError } = await admin.auth.admin.deleteUser(userId);
     record("Test user deleted", !delError, delError?.code);

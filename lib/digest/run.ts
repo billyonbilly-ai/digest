@@ -1,7 +1,7 @@
 // The digest job, end to end: dispatch due people, claim one pending job at
 // a time, gather → clean → write → check → save. Used by the cron route and
 // by `npm run digest:run`.
-import "server-only";
+import "@/lib/server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { config } from "@/lib/config";
 import { ApiError } from "@google/genai";

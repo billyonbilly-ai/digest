@@ -1,6 +1,6 @@
 // Gathers the window's posts and headlines. X problems never fail the run:
 // the digest is then written from news alone and says so.
-import "server-only";
+import "@/lib/server-only";
 import { config } from "@/lib/config";
 import { fetchNews } from "@/lib/sources/news";
 import { FixturesProvider } from "@/lib/sources/fixtures";

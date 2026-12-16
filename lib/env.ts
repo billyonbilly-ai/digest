@@ -1,4 +1,4 @@
-import "server-only";
+import "@/lib/server-only";
 import { z } from "zod";
 
 // Server-only secrets. Parsed on first use, so pages that don't need a

@@ -28,12 +28,12 @@ Then check that row level security holds: `npm run rls:check` creates two throwa
 
 ## 3. Cron
 
-The `digest_pipeline` migration already enabled pg_cron and pg_net and scheduled the job `digest-dispatch` (minutes 2, 7, 12 … 57 of every hour). Each tick first checks in SQL whether anyone is due; only then does it POST to the app. It stays idle until two secrets exist in Vault.
+The `digest_pipeline` migration already enabled pg_cron and pg_net and scheduled the job `digest-dispatch` (minutes 2, 7, 12 … 57 of every hour). Each tick first checks in SQL whether anyone is due; only then does it POST to the app's background function (`netlify/functions/digest-dispatch.mts`, up to 15 minutes per run). It stays idle until two secrets exist in Vault.
 
-After the first Vercel deploy (section 4), run this once in **SQL Editor**, with your production URL and the same `CRON_SECRET` as in Vercel:
+After the first Netlify deploy (section 4), run this once in **SQL Editor**, with your site's address and the same `CRON_SECRET` as in Netlify:
 
 ```sql
-select vault.create_secret('https://<your-app>.vercel.app/api/cron/dispatch', 'digest_dispatch_url');
+select vault.create_secret('https://<your-site>.netlify.app/.netlify/functions/digest-dispatch', 'digest_dispatch_url');
 select vault.create_secret('<CRON_SECRET>', 'digest_cron_secret');
 ```
 
@@ -49,13 +49,15 @@ select status_code, created from net._http_response order by created desc limit 
 pg_cron can't reach your laptop. Locally, use `npm run digest:run`:
 
 - `-- --demo`: a throwaway user with sample X posts and real headlines; prints the essay and deletes the user.
-- `-- --email=<email>`: today's digest for that account, now (add `--live` for real X posts).
+- `-- --email=<email>` or `-- --handle=<x handle>`: today's digest for that account, now (add `--live` for real X posts).
 - `-- --live`: one cron tick, exactly as production.
 
 `npm run pipeline:check` proves the scheduling rules on the hosted database (dispatch twice, concurrent claims, crash recovery, three-attempt limit) with a throwaway user.
 
-## 4. Vercel
+## 4. Netlify
 
-1. Import the repository into Vercel on the Hobby plan.
-2. Add the six variables from `.env.example` in **Settings > Environment Variables**, for Production.
+1. Import the repository into Netlify on the Free plan. `netlify.toml` sets the build command and lets the secrets scan skip the two `NEXT_PUBLIC_` values, which Next.js builds into the app on purpose.
+2. Add the six variables from `.env.example` in **Site configuration > Environment variables**. Not in `netlify.toml`: values there don't reach functions. Changing a value needs a new deploy.
 3. Deploy, then add the two Vault secrets in section 3.
+
+**Credits.** The Free plan has 300 credits a month, a hard limit: when they run out, Netlify pauses the site. Each production deploy costs 15 credits, so turn off automatic deploys on every push (**Site configuration > Build & deploy > Continuous deployment > Stop builds**, or lock published deploys) and publish deliberately. A daily digest costs well under 1 credit of compute.

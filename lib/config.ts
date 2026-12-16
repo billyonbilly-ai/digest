@@ -27,12 +27,15 @@ export const config = {
     minUsefulItems: 5, // fewer than this and the day is "quiet": no model call
     windowHours: 24,
     maxWindowHours: 48, // after a failed day, look back to the last good one, this far at most
-    staleAfterMinutes: 10, // a "running" job older than this crashed and goes back to pending
+    // A "running" job older than this crashed and goes back to pending. Must
+    // exceed the background function's 15-minute limit, or a slow run could
+    // be picked up twice.
+    staleAfterMinutes: 16,
     maxAttempts: 3,
-    // Stop claiming new jobs after this long, so the last one fits in maxDuration (300s).
-    claimBudgetMs: 90_000,
-    // Everything, including the last model answer, must finish this long after the tick began.
-    tickDeadlineMs: 280_000,
+    // Netlify background functions stop at 15 minutes. Stop claiming new jobs
+    // after 8, and finish everything (including the last model answer) by 13.
+    claimBudgetMs: 8 * 60_000,
+    tickDeadlineMs: 13 * 60_000,
   },
 } as const;
 
