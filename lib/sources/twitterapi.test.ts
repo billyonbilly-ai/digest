@@ -148,6 +148,32 @@ describe("real-world shapes", () => {
   });
 });
 
+describe("recent posts", () => {
+  const lastTweets = (n: number, offset: number, retweets: boolean) =>
+    json(200, {
+      status: "success",
+      data: { tweets: Array.from({ length: n }, (_, i) => ({ ...tweet(String(3000 + offset + i)), isRetweet: retweets })) },
+      has_next_page: true,
+      next_cursor: `c${offset + n}`,
+    });
+
+  it("stops after ceil(limit / 20) pages even when every post is a repost", async () => {
+    const api = fakeApi((_, call) => lastTweets(20, call * 20, true));
+    const { p, meter } = provider(api.fetchImpl, 10_000);
+    const posts = await p.getRecentPosts("alpha", 40);
+    expect(api.urls).toHaveLength(2);
+    expect(posts).toHaveLength(40);
+    expect(meter.used()).toBe(PRICING.posts(40));
+  });
+
+  it("keeps the pages it has when the cap is reached part way", async () => {
+    const api = fakeApi((_, call) => lastTweets(20, call * 20, false));
+    const { p } = provider(api.fetchImpl, PRICING.posts(20) + 10);
+    const posts = await p.getRecentPosts("alpha", 40);
+    expect(posts).toHaveLength(20);
+  });
+});
+
 describe("without a key", () => {
   it("fails with XUnavailableError and makes no request", async () => {
     const api = fakeApi(() => searchPage(1, false));

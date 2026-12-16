@@ -195,6 +195,26 @@ export function OnboardingFlow({ initial }: { initial: OnboardingState }) {
                   {context.note}
                 </p>
               )}
+              {context.status === "error" && handle && (
+                <button
+                  type="button"
+                  disabled={reading}
+                  onClick={() => {
+                    setError(null);
+                    setReading(true);
+                    loadInterests({ retry: true }).then((r) => {
+                      setReading(false);
+                      if (r.ok) {
+                        setContext(r.data.context);
+                        setInterests(r.data.interests);
+                      } else setError(r.error);
+                    });
+                  }}
+                  className={`${secondary} mt-2`}
+                >
+                  Try reading @{handle} again
+                </button>
+              )}
               <div className="mt-8">
                 <InterestBubbles
                   bubbles={interests}

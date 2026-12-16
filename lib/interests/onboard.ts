@@ -51,6 +51,7 @@ const NOTES = {
   thin: (h: string) => `@${h} has very little public activity to learn from, so these are mostly starter topics.`,
   xDown: "X couldn't be reached just now, so these are starter topics. You can add accounts in the next step.",
   modelDown: "Topics couldn't be worked out automatically just now, so these are starter topics.",
+  partial: (h: string) => `Today's X limit was reached part way through reading @${h}, so these are based on part of it.`,
 };
 
 /**
@@ -94,11 +95,26 @@ export async function readProfileAndInfer(userId: string, handle: string | null,
         status = profile.status;
         note = NOTES[profile.status](handle);
       } else {
-        following = await x.getFollowing(handle);
-        const recent: PostItem[] = await x.getRecentPosts(handle, config.x.recentPostsForInterests);
+        // Hitting the cap part way keeps what was already read (and paid for).
+        let partial = false;
+        const orPartial = async <T,>(read: () => Promise<T>, empty: T): Promise<T> => {
+          try {
+            return await read();
+          } catch (err) {
+            if (!(err instanceof CapReached)) throw err;
+            partial = true;
+            return empty;
+          }
+        };
+        following = await orPartial(() => x.getFollowing(handle), [] as XProfile[]);
+        const recent = await orPartial(
+          () => x.getRecentPosts(handle, config.x.recentPostsForInterests),
+          [] as PostItem[],
+        );
+        if (partial) note = NOTES.partial(handle);
         if (isThin(profile, following, recent)) {
           status = "thin";
-          note = NOTES.thin(handle);
+          note = partial ? NOTES.partial(handle) : NOTES.thin(handle);
         }
         try {
           const result = await generateStructured({

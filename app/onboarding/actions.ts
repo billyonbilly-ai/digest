@@ -39,9 +39,10 @@ export async function saveHandle(input: string | null): Promise<ActionResult<{ h
 
 /**
  * Reads X and infers interests, unless that was already done for this
- * handle. Safe to call again: it won't spend credits twice.
+ * handle. Safe to call again: it won't spend credits twice unless asked to
+ * retry a failed read.
  */
-export async function loadInterests(): Promise<ActionResult<{ context: XContext; interests: InterestRow[] }>> {
+export async function loadInterests(opts: { retry?: boolean } = {}): Promise<ActionResult<{ context: XContext; interests: InterestRow[] }>> {
   const { supabase, userId } = await requireUser();
   const { data: profile } = await supabase
     .from("profiles")
@@ -51,7 +52,9 @@ export async function loadInterests(): Promise<ActionResult<{ context: XContext;
   if (!profile) return fail("Couldn't load your profile. Reload the page.");
 
   let context = parseXContext(profile.x_context);
-  const fresh = context && context.handle === profile.x_handle && context.status !== "error";
+  // A failed read is kept too: reading again costs credits, so it only
+  // happens when the person asks (retry).
+  const fresh = context && context.handle === profile.x_handle && !(opts.retry && context.status === "error");
   if (!fresh) {
     try {
       context = await readProfileAndInfer(userId, profile.x_handle, profile.timezone);

@@ -46,7 +46,8 @@ async function Onboarding() {
     step: p.onboarding_step as OnboardingState["step"],
     handle: p.x_handle,
     // A reading for a different handle is stale; step 2 reads again.
-    context: context && context.handle === p.x_handle && context.status !== "error" ? context : null,
+    // A failed one is kept: step 2 offers to read again.
+    context: context && context.handle === p.x_handle ? context : null,
     interests: interests.data ?? [],
     followed: (followed.data ?? []).map((f) => ({ handle: f.handle, name: f.display_name })),
     time: p.digest_time.slice(0, 5),

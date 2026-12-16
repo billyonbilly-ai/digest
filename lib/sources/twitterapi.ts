@@ -371,21 +371,35 @@ export class TwitterApiProvider implements XProvider {
     return accounts;
   }
 
+  /**
+   * About `limit` recent posts, for inferring interests. Reposts count (what
+   * someone shares says what they care about) and paging stops after
+   * ceil(limit / 20) pages, whatever they contain: an account that mostly
+   * reposts or replies must not page on until the cap. If the cap is reached
+   * after the first page, returns what it has.
+   */
   async getRecentPosts(handle: string, limit: number): Promise<PostItem[]> {
     const posts: PostItem[] = [];
+    const maxPages = Math.max(1, Math.ceil(limit / PAGE_SIZE));
     let cursor = "";
-    while (posts.length < limit) {
-      const body = await this.call(
-        "/twitter/user/last_tweets",
-        { userName: handle, cursor },
-        lastTweetsResponse,
-        PRICING.posts(PAGE_SIZE),
-        (b) => PRICING.posts(b.data?.tweets?.length ?? 0),
-        (raw) => PRICING.posts(rawLength(raw, "data", "tweets")),
-      );
+    for (let page = 0; page < maxPages && posts.length < limit; page++) {
+      let body;
+      try {
+        body = await this.call(
+          "/twitter/user/last_tweets",
+          { userName: handle, cursor },
+          lastTweetsResponse,
+          PRICING.posts(PAGE_SIZE),
+          (b) => PRICING.posts(b.data?.tweets?.length ?? 0),
+          (raw) => PRICING.posts(rawLength(raw, "data", "tweets")),
+        );
+      } catch (err) {
+        if (err instanceof CapReached && page > 0) break;
+        throw err;
+      }
       const { tweets, skipped } = parseTweets(body.data?.tweets);
       this.report.skippedPosts += skipped;
-      posts.push(...tweets.filter((t) => !t.isRetweet).map(normalizeTweet));
+      posts.push(...tweets.map(normalizeTweet));
       if (!body.has_next_page || !body.next_cursor || !body.data?.tweets?.length) break;
       cursor = body.next_cursor;
     }
