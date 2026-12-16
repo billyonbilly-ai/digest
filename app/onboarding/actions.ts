@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/user";
 import { config } from "@/lib/config";
 import { isSensitiveLabel } from "@/lib/interests/infer";
-import { lookUpAccount, parseXContext, readProfileAndInfer, type XContext } from "@/lib/interests/onboard";
+import { forBrowser, lookUpAccount, parseXContext, readProfileAndInfer, type XContext } from "@/lib/interests/onboard";
 import { isValidTime, isValidTimeZone, localDate, nextRunAt } from "@/lib/schedule";
 import { parseHandle } from "@/lib/sources/types";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -57,13 +57,14 @@ export async function loadInterests(opts: { retry?: boolean } = {}): Promise<Act
   const fresh = context && context.handle === profile.x_handle && !(opts.retry && context.status === "error");
   if (!fresh) {
     try {
-      context = await readProfileAndInfer(userId, profile.x_handle, profile.timezone);
+      const reuse = context?.handle === profile.x_handle ? (context.pending ?? null) : null;
+      context = await readProfileAndInfer(userId, profile.x_handle, profile.timezone, reuse);
     } catch (err) {
       console.error("Onboarding read failed", err instanceof Error ? err.message : err);
       return fail("Something went wrong reading your profile. Try again.");
     }
   }
-  return done({ context: context!, interests: await listInterests(supabase) });
+  return done({ context: forBrowser(context!), interests: await listInterests(supabase) });
 }
 
 export type InterestRow = { id: string; label: string; weight: number; active: boolean; origin: string };

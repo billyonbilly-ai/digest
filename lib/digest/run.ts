@@ -14,7 +14,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { dbMeter, remainingUnits } from "@/lib/usage";
 import { citedIds, wordCount, type Essay } from "./check";
-import { clean, type WeightedInterest } from "./clean";
+import { clean, type ScoredItem, type WeightedInterest } from "./clean";
 import { dispatchDue, type DispatchResult, type DispatchStore } from "./dispatch";
 import { gather, windowFor, type GatherReport } from "./gather";
 import { assignIds, writeEssay } from "./write";
@@ -122,6 +122,15 @@ export type DigestContent = Essay & {
 
 class Permanent extends Error {}
 
+/** What an unfinished run gathered, kept in digests.gathered for a retry. */
+type Gathered = { windowStart: string; windowEnd: string; items: ScoredItem[]; report: GatherReport };
+
+function parseGathered(value: unknown): Gathered | null {
+  const v = value as Partial<Gathered> | null;
+  if (!v || typeof v.windowStart !== "string" || typeof v.windowEnd !== "string" || !Array.isArray(v.items) || !v.report) return null;
+  return v as Gathered;
+}
+
 /** What a failure means, in a sentence fit to show. Raw errors stay in the logs. */
 export function plainError(err: unknown): string {
   if (err instanceof Permanent) return err.message;
@@ -146,7 +155,8 @@ export async function processDigest(
   const finish = async (patch: Database["public"]["Tables"]["digests"]["Update"]) => {
     const { error } = await admin
       .from("digests")
-      .update({ ...patch, locked_at: null })
+      // Working data goes as soon as the job ends; a retry (pending) keeps it.
+      .update({ ...patch, locked_at: null, ...(patch.status === "pending" ? {} : { gathered: null }) })
       .eq("id", job.id)
       .eq("status", "running")
       .eq("locked_at", job.locked_at!);
@@ -175,27 +185,49 @@ export async function processDigest(
     const interests: WeightedInterest[] = interestsRes.data.map((i) => ({ label: i.label, searchQuery: i.search_query, weight: i.weight }));
     const handles = accountsRes.data.map((a) => a.handle);
     const now = new Date();
-    const window = windowFor(lastGoodRes.data?.window_end ? new Date(lastGoodRes.data.window_end) : null, now);
     const usageDate = localDate(timeZone, now);
 
     const meterFor = (provider: "twitterapi" | "gemini_writer" | "gemini_light", cap: number) =>
       dbMeter({ admin, userId: job.user_id, usageDate, provider, purpose: "digest", cap });
-    const xCreditsLeft = await remainingUnits({
-      admin,
-      userId: job.user_id,
-      usageDate,
-      provider: "twitterapi",
-      purpose: "digest",
-      cap: X_DIGEST_CREDIT_CAP,
-    });
-    const x = createXProvider({ meter: meterFor("twitterapi", X_DIGEST_CREDIT_CAP), live: opts.live });
 
     const stages = { read: Date.now() - started, gather: 0, write: 0 };
     const gatherStart = Date.now();
-    const gathered = await gather({ x, handles, interests, window, xCreditsLeft });
-    report = gathered.report;
+    // A retry reuses what an earlier attempt gathered (and paid for).
+    const saved = parseGathered(job.gathered);
+    let window: { start: Date; end: Date };
+    let cleaned: { items: ScoredItem[] };
+    if (saved) {
+      window = { start: new Date(saved.windowStart), end: new Date(saved.windowEnd) };
+      cleaned = { items: saved.items };
+      report = saved.report;
+    } else {
+      window = windowFor(lastGoodRes.data?.window_end ? new Date(lastGoodRes.data.window_end) : null, now);
+      const xCreditsLeft = await remainingUnits({
+        admin,
+        userId: job.user_id,
+        usageDate,
+        provider: "twitterapi",
+        purpose: "digest",
+        cap: X_DIGEST_CREDIT_CAP,
+      });
+      const x = createXProvider({ meter: meterFor("twitterapi", X_DIGEST_CREDIT_CAP), live: opts.live });
+      const gathered = await gather({ x, handles, interests, window, xCreditsLeft });
+      report = gathered.report;
+      cleaned = clean(gathered.items, { interests, window });
+      const keep: Gathered = {
+        windowStart: window.start.toISOString(),
+        windowEnd: window.end.toISOString(),
+        items: cleaned.items,
+        report,
+      };
+      const { error: keepError } = await admin
+        .from("digests")
+        .update({ gathered: keep as unknown as Json })
+        .eq("id", job.id)
+        .eq("locked_at", job.locked_at!);
+      if (keepError) console.warn("Couldn't keep the gathered items for a retry:", keepError.code);
+    }
     stages.gather = Date.now() - gatherStart;
-    const cleaned = clean(gathered.items, { interests, window });
 
     const meta = (extra: Partial<DigestContent["meta"]>): DigestContent["meta"] => ({
       model: null,

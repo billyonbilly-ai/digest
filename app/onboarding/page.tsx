@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth/user";
 import { config } from "@/lib/config";
-import { parseXContext } from "@/lib/interests/onboard";
+import { forBrowser, parseXContext } from "@/lib/interests/onboard";
 import { OnboardingFlow, type OnboardingState } from "./onboarding-flow";
 
 export const metadata = { title: "Set up" };
@@ -47,7 +47,7 @@ async function Onboarding() {
     handle: p.x_handle,
     // A reading for a different handle is stale; step 2 reads again.
     // A failed one is kept: step 2 offers to read again.
-    context: context && context.handle === p.x_handle ? context : null,
+    context: context && context.handle === p.x_handle ? forBrowser(context) : null,
     interests: interests.data ?? [],
     followed: (followed.data ?? []).map((f) => ({ handle: f.handle, name: f.display_name })),
     time: p.digest_time.slice(0, 5),

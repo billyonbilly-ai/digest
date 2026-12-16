@@ -36,8 +36,25 @@ export const xContextSchema = z.object({
   note: z.string().nullable(),
   readAt: z.string(),
   suggestions: z.array(suggestionSchema),
+  /**
+   * What was read from X when the model then failed, kept so "Try again"
+   * asks the model only and doesn't pay for X twice. Cleared on success.
+   */
+  pending: z
+    .object({
+      profile: z.custom<XProfile>((v) => typeof v === "object" && v !== null),
+      following: z.array(z.custom<XProfile>((v) => typeof v === "object" && v !== null)),
+      recent: z.array(z.custom<PostItem>((v) => typeof v === "object" && v !== null)),
+    })
+    .nullable()
+    .optional(),
 });
 export type XContext = z.infer<typeof xContextSchema>;
+
+/** The context without the kept X reading, which never goes to the browser. */
+export function forBrowser(context: XContext): XContext {
+  return { ...context, pending: null };
+}
 
 export function parseXContext(value: unknown): XContext | null {
   const parsed = xContextSchema.safeParse(value);
@@ -50,7 +67,7 @@ const NOTES = {
   unavailable: (h: string) => `@${h} is suspended or unavailable on X. Here's a starter set instead.`,
   thin: (h: string) => `@${h} has very little public activity to learn from, so these are mostly starter topics.`,
   xDown: "X couldn't be reached just now, so these are starter topics. You can add accounts in the next step.",
-  modelDown: "Topics couldn't be worked out automatically just now, so these are starter topics.",
+  modelDown: "Topics couldn't be worked out automatically just now, so these are starter topics. Trying again won't use X credits.",
   partial: (h: string) => `Today's X limit was reached part way through reading @${h}, so these are based on part of it.`,
 };
 
@@ -59,7 +76,13 @@ const NOTES = {
  * earlier inferred interests (keeping any the person added), and stores
  * account suggestions for the next step.
  */
-export async function readProfileAndInfer(userId: string, handle: string | null, timezone: string): Promise<XContext> {
+export async function readProfileAndInfer(
+  userId: string,
+  handle: string | null,
+  timezone: string,
+  /** A kept reading from a failed attempt: skips X entirely. */
+  reuse: XContext["pending"] = null,
+): Promise<XContext> {
   const admin = createAdminClient();
   const usageDate = localDate(timezone);
   const xMeter = dbMeter({
@@ -83,11 +106,12 @@ export async function readProfileAndInfer(userId: string, handle: string | null,
   let note: string | null = null;
   let interests: InferredInterest[] = [];
   let following: XProfile[] = [];
+  let pending: XContext["pending"] = null;
 
   if (handle) {
     try {
       const x = createXProvider({ meter: xMeter });
-      const profile = await x.getProfile(handle);
+      const profile = reuse ? reuse.profile : await x.getProfile(handle);
       if (!profile) {
         status = "missing";
         note = NOTES.missing(handle);
@@ -106,11 +130,10 @@ export async function readProfileAndInfer(userId: string, handle: string | null,
             return empty;
           }
         };
-        following = await orPartial(() => x.getFollowing(handle), [] as XProfile[]);
-        const recent = await orPartial(
-          () => x.getRecentPosts(handle, config.x.recentPostsForInterests),
-          [] as PostItem[],
-        );
+        following = reuse ? reuse.following : await orPartial(() => x.getFollowing(handle), [] as XProfile[]);
+        const recent = reuse
+          ? reuse.recent
+          : await orPartial(() => x.getRecentPosts(handle, config.x.recentPostsForInterests), [] as PostItem[]);
         if (partial) note = NOTES.partial(handle);
         if (isThin(profile, following, recent)) {
           status = "thin";
@@ -130,6 +153,7 @@ export async function readProfileAndInfer(userId: string, handle: string | null,
           console.error("Interest inference failed", err instanceof Error ? err.message : err);
           note = NOTES.modelDown;
           if (!(err instanceof GeminiCapReached)) status = "error";
+          pending = { profile, following, recent };
         }
       }
     } catch (err) {
@@ -181,7 +205,7 @@ export async function readProfileAndInfer(userId: string, handle: string | null,
     if (ins.error) throw new Error(`Couldn't save interests (${ins.error.code}).`);
   }
 
-  const context: XContext = { handle, status, note, readAt: new Date().toISOString(), suggestions };
+  const context: XContext = { handle, status, note, readAt: new Date().toISOString(), suggestions, pending };
   const upd = await admin.from("profiles").update({ x_context: context }).eq("id", userId);
   if (upd.error) throw new Error(`Couldn't save the profile reading (${upd.error.code}).`);
   return context;

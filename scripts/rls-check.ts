@@ -83,7 +83,8 @@ async function main() {
     const bProfiles = await b.client.from("profiles").select("*").eq("id", a.id);
     record("B reads A's profiles: sees nothing", bProfiles.data?.length === 0, bProfiles.error?.message);
     for (const table of ["interests", "followed_accounts", "digests", "api_usage"] as const) {
-      const { data, error } = await b.client.from(table).select("*").eq("user_id", a.id);
+      // digests.gathered is hidden from users, so name readable columns there.
+      const { data, error } = await b.client.from(table).select(table === "digests" ? "id, content" : "*").eq("user_id", a.id);
       record(`B reads A's ${table}: sees nothing`, data?.length === 0, error?.message);
     }
 
@@ -99,8 +100,13 @@ async function main() {
     const bDeleteAccount = await b.client.from("followed_accounts").delete().eq("user_id", a.id).select();
     record("B deletes A's accounts: no rows deleted", (bDeleteAccount.data ?? []).length === 0);
 
-    const bRead = await b.client.from("digests").update({ read_at: new Date().toISOString() }).eq("id", digestId).select();
+    const bRead = await b.client.from("digests").update({ read_at: new Date().toISOString() }).eq("id", digestId).select("id");
     record("B marks A's digest read: no rows changed", (bRead.data ?? []).length === 0);
+
+    const aDigest = await a.client.from("digests").select("id, status, content, sources").eq("id", digestId);
+    record("A reads own digest: allowed", aDigest.data?.length === 1, aDigest.error?.message);
+    const aGathered = await a.client.from("digests").select("gathered").eq("id", digestId);
+    record("A reads own digest's gathered data: refused (server-only)", ...refusedWith(aGathered.error, DENIED));
 
     // --- A's own writes: only what the app allows -------------------------
     const aOwn = await a.client.from("interests").select("id");

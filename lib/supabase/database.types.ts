@@ -83,6 +83,7 @@ export type Database = {
           digest_date: string
           error: string | null
           finished_at: string | null
+          gathered: Json | null
           id: string
           kind: string
           locked_at: string | null
@@ -101,6 +102,7 @@ export type Database = {
           digest_date: string
           error?: string | null
           finished_at?: string | null
+          gathered?: Json | null
           id?: string
           kind?: string
           locked_at?: string | null
@@ -118,6 +120,7 @@ export type Database = {
           digest_date?: string
           error?: string | null
           finished_at?: string | null
+          gathered?: Json | null
           id?: string
           kind?: string
           locked_at?: string | null
@@ -271,6 +274,7 @@ export type Database = {
           digest_date: string
           error: string | null
           finished_at: string | null
+          gathered: Json | null
           id: string
           kind: string
           locked_at: string | null
