@@ -258,6 +258,40 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_digest: {
+        Args: {
+          p_digest_id?: string
+          p_max_attempts: number
+          p_stale_after_minutes: number
+        }
+        Returns: {
+          attempts: number
+          content: Json | null
+          created_at: string
+          digest_date: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          kind: string
+          locked_at: string | null
+          read_at: string | null
+          sources: Json | null
+          status: string
+          user_id: string
+          window_end: string | null
+          window_start: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "digests"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      digest_work_waiting: {
+        Args: { p_max_attempts?: number; p_stale_after_minutes?: number }
+        Returns: boolean
+      }
       reserve_usage: {
         Args: {
           p_cap: number

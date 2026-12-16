@@ -17,6 +17,21 @@ export class GeminiCapReached extends Error {
 export type StructuredResult<T> = { data: T; model: string; role: ModelRole; requests: number };
 
 const RETRYABLE = new Set([429, 500, 503]);
+/** No attempt starts with less than this left before the deadline. */
+const MIN_ATTEMPT_MS = 20_000;
+/** No single request waits longer than this. */
+const MAX_ATTEMPT_MS = 150_000;
+
+/** The deadline came before an answer. Not retried: there's no time left. */
+export class GeminiOutOfTime extends Error {
+  constructor(role: ModelRole) {
+    super(`The ${role} model didn't answer in time.`);
+    this.name = "GeminiOutOfTime";
+  }
+}
+
+const isTimeout = (err: unknown) =>
+  err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
 
 let client: GoogleGenAI | null = null;
 function ai() {
@@ -38,6 +53,8 @@ export async function generateStructured<S extends z.ZodType>(opts: {
   meters: Partial<Record<ModelRole, Meter>>;
   fallback?: boolean;
   temperature?: number;
+  /** Epoch ms by which every attempt must have finished (keeps runs inside maxDuration). */
+  deadline?: number;
 }): Promise<StructuredResult<z.infer<S>>> {
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-2020-12", io: "output" });
   let requests = 0;
@@ -45,6 +62,8 @@ export async function generateStructured<S extends z.ZodType>(opts: {
   const attempt = async (role: ModelRole) => {
     const meter = opts.meters[role];
     if (!meter) throw new Error(`No usage meter for the ${role} model.`);
+    const left = (opts.deadline ?? Infinity) - Date.now();
+    if (left < MIN_ATTEMPT_MS) throw new GeminiOutOfTime(role);
     if (!(await meter.reserve(1))) throw new GeminiCapReached(role);
     requests += 1;
     let reached = false;
@@ -57,6 +76,7 @@ export async function generateStructured<S extends z.ZodType>(opts: {
           responseMimeType: "application/json",
           responseJsonSchema: jsonSchema,
           temperature: opts.temperature,
+          abortSignal: AbortSignal.timeout(Math.min(left, MAX_ATTEMPT_MS)),
         },
       });
       reached = true;
@@ -68,7 +88,9 @@ export async function generateStructured<S extends z.ZodType>(opts: {
       }
       return { data: parsed.data as z.infer<S>, model: config.models[role], role };
     } catch (err) {
-      if (err instanceof ApiError) reached = true;
+      // An API error or a timeout both mean the request reached Google.
+      if (err instanceof ApiError || isTimeout(err)) reached = true;
+      if (isTimeout(err)) throw new GeminiOutOfTime(role);
       throw err;
     } finally {
       // A request that reached Google counts toward its daily limit.

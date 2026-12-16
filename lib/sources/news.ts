@@ -19,10 +19,10 @@ const parser = new XMLParser({
   isArray: (name) => name === "item",
 });
 
-export function feedUrl(searchQuery: string): string {
+export function feedUrl(searchQuery: string, days = 1): string {
   const { hl, gl, ceid } = config.news.locale;
   const url = new URL("https://news.google.com/rss/search");
-  url.searchParams.set("q", `${searchQuery} when:1d`);
+  url.searchParams.set("q", `${searchQuery} when:${Math.max(1, Math.ceil(days))}d`);
   url.searchParams.set("hl", hl);
   url.searchParams.set("gl", gl);
   url.searchParams.set("ceid", ceid);
@@ -88,7 +88,8 @@ export async function fetchNews(
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       try {
-        const res = await fetchImpl(feedUrl(next.searchQuery), {
+        const days = (window.until.getTime() - window.since.getTime()) / 86_400_000;
+        const res = await fetchImpl(feedUrl(next.searchQuery, days), {
           signal: AbortSignal.timeout(10_000),
           cache: "no-store",
         });

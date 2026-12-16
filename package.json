@@ -14,7 +14,9 @@
     "db:types": "supabase gen types --lang=typescript --remote > lib/supabase/database.types.ts",
     "auth:check": "tsx --env-file=.env.local --conditions=react-server scripts/auth-check.ts",
     "sources:test": "tsx --env-file=.env.local --conditions=react-server scripts/sources-test.ts",
-    "onboarding:check": "tsx --env-file=.env.local --conditions=react-server scripts/onboarding-check.ts"
+    "onboarding:check": "tsx --env-file=.env.local --conditions=react-server scripts/onboarding-check.ts",
+    "digest:run": "tsx --env-file=.env.local --conditions=react-server scripts/digest-run.ts",
+    "pipeline:check": "tsx --env-file=.env.local --conditions=react-server scripts/pipeline-check.ts"
   },
   "dependencies": {
     "@google/genai": "^3.10.0",

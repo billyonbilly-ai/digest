@@ -15,7 +15,21 @@ export const config = {
     devSource: "fixtures" as "fixtures" | "live",
   },
   news: { perInterest: 8, locale: { hl: "en-NG", gl: "NG", ceid: "NG:en" } },
-  digest: { defaultTime: "20:00", defaultTimezone: "Africa/Lagos", maxItems: 120 },
+  digest: {
+    defaultTime: "20:00",
+    defaultTimezone: "Africa/Lagos",
+    maxItems: 120,
+    perAuthor: 6, // most items kept from one account or outlet
+    minUsefulItems: 5, // fewer than this and the day is "quiet": no model call
+    windowHours: 24,
+    maxWindowHours: 48, // after a failed day, look back to the last good one, this far at most
+    staleAfterMinutes: 10, // a "running" job older than this crashed and goes back to pending
+    maxAttempts: 3,
+    // Stop claiming new jobs after this long, so the last one fits in maxDuration (300s).
+    claimBudgetMs: 90_000,
+    // Everything, including the last model answer, must finish this long after the tick began.
+    tickDeadlineMs: 280_000,
+  },
 } as const;
 
 export type Config = typeof config;

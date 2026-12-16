@@ -26,10 +26,36 @@ npm run db:types                           # regenerates lib/supabase/database.t
 
 Then check that row level security holds: `npm run rls:check` creates two throwaway users, checks that neither can read or change the other's rows, and deletes them.
 
-## 3. Cron _(phase 4)_
+## 3. Cron
+
+The `digest_pipeline` migration already enabled pg_cron and pg_net and scheduled the job `digest-dispatch` (minutes 2, 7, 12 … 57 of every hour). Each tick first checks in SQL whether anyone is due; only then does it POST to the app. It stays idle until two secrets exist in Vault.
+
+After the first Vercel deploy (section 4), run this once in **SQL Editor**, with your production URL and the same `CRON_SECRET` as in Vercel:
+
+```sql
+select vault.create_secret('https://<your-app>.vercel.app/api/cron/dispatch', 'digest_dispatch_url');
+select vault.create_secret('<CRON_SECRET>', 'digest_cron_secret');
+```
+
+To change one later, use `vault.update_secret` with the secret's id from `vault.secrets`.
+
+To see it working:
+
+```sql
+select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;
+select status_code, created from net._http_response order by created desc limit 5;  -- 202 = accepted
+```
+
+pg_cron can't reach your laptop. Locally, use `npm run digest:run`:
+
+- `-- --demo`: a throwaway user with sample X posts and real headlines; prints the essay and deletes the user.
+- `-- --email=<email>`: today's digest for that account, now (add `--live` for real X posts).
+- `-- --live`: one cron tick, exactly as production.
+
+`npm run pipeline:check` proves the scheduling rules on the hosted database (dispatch twice, concurrent claims, crash recovery, three-attempt limit) with a throwaway user.
 
 ## 4. Vercel
 
 1. Import the repository into Vercel on the Hobby plan.
 2. Add the six variables from `.env.example` in **Settings > Environment Variables**, for Production.
-3. Deploy. Further steps for cron and the domain follow in phase 4 and 5.
+3. Deploy, then add the two Vault secrets in section 3.
