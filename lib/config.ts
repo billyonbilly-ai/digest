@@ -3,7 +3,11 @@ export const config = {
   models: { writer: "gemini-3.8-flash", light: "gemini-3.5-flash-lite" },
   // Hard daily request caps, under the free tier's per-project limits
   // (about 20 a day on Flash, 500 on Flash-Lite).
-  gemini: { dailyRequestCaps: { writer: 15, light: 100 } },
+  gemini: {
+    dailyRequestCaps: { writer: 15, light: 100 },
+    // Gemini 3 thinks at "HIGH" by default, which is slow for a long essay.
+    thinkingLevel: { writer: "MEDIUM", light: "LOW" },
+  },
   x: {
     requestIntervalMs: 5200, // free accounts: 1 request per 5s; lower after first payment
     dailyPostCap: 200, // hard limit for digests, about $0.90 a month (15 credits a post)

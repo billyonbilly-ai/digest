@@ -5,6 +5,7 @@
 //                                           the user (add --keep to keep it)
 //   npm run digest:run -- --email=<email>   today's digest for that account, now
 //                                           (sample X posts unless --live)
+//   npm run digest:run -- --handle=<x handle>  the same, finding the account by X handle
 //   npm run digest:run -- --live            one cron tick, exactly as production
 //
 // Gemini calls are real in every mode and count against the daily caps.
@@ -100,19 +101,29 @@ async function demo() {
   }
 }
 
-async function forEmail(email: string) {
+async function findUser(by: { email?: string; handle?: string }): Promise<string> {
+  if (by.handle) {
+    const { data } = await admin.from("profiles").select("id").eq("x_handle", by.handle.replace(/^@/, "").toLowerCase()).maybeSingle();
+    if (!data) throw new Error("No account with that X handle.");
+    return data.id;
+  }
   const { data, error } = await admin.auth.admin.listUsers({ perPage: 200 });
   if (error) throw new Error(`Couldn't list users (${error.code}).`);
-  const user = data.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+  const user = data.users.find((u) => u.email?.toLowerCase() === by.email!.toLowerCase());
   if (!user) throw new Error("No account with that email.");
+  return user.id;
+}
+
+async function forAccount(by: { email?: string; handle?: string }) {
+  const userId = await findUser(by);
   console.log(`X source: ${xSourceMode({ live })}${live ? " (spends credits, capped)" : ""}.`);
-  await runOne(user.id);
+  await runOne(userId);
 }
 
 async function main() {
   const started = Date.now();
   if (arg("demo") === "true") await demo();
-  else if (arg("email")) await forEmail(arg("email")!);
+  else if (arg("email") || arg("handle")) await forAccount({ email: arg("email"), handle: arg("handle") });
   else {
     if (!live) throw new Error("A plain tick processes real people's digests: pass --live, or use --demo / --email.");
     const { dispatch, processed } = await runTick({ live: true });

@@ -1,5 +1,5 @@
 import "server-only";
-import { ApiError, GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { config } from "@/lib/config";
 import { serverEnv } from "@/lib/env";
@@ -21,6 +21,8 @@ const RETRYABLE = new Set([429, 500, 503]);
 const MIN_ATTEMPT_MS = 20_000;
 /** No single request waits longer than this. */
 const MAX_ATTEMPT_MS = 150_000;
+/** Time kept back from the writer so the light model can still answer if it times out. */
+const FALLBACK_RESERVE_MS = 50_000;
 
 /** The deadline came before an answer. Not retried: there's no time left. */
 export class GeminiOutOfTime extends Error {
@@ -64,6 +66,8 @@ export async function generateStructured<S extends z.ZodType>(opts: {
     if (!meter) throw new Error(`No usage meter for the ${role} model.`);
     const left = (opts.deadline ?? Infinity) - Date.now();
     if (left < MIN_ATTEMPT_MS) throw new GeminiOutOfTime(role);
+    const canStillFallBack = opts.fallback && role === "writer" && left - FALLBACK_RESERVE_MS >= MIN_ATTEMPT_MS;
+    const reserve = canStillFallBack ? FALLBACK_RESERVE_MS : 0;
     if (!(await meter.reserve(1))) throw new GeminiCapReached(role);
     requests += 1;
     let reached = false;
@@ -76,7 +80,8 @@ export async function generateStructured<S extends z.ZodType>(opts: {
           responseMimeType: "application/json",
           responseJsonSchema: jsonSchema,
           temperature: opts.temperature,
-          abortSignal: AbortSignal.timeout(Math.min(left, MAX_ATTEMPT_MS)),
+          thinkingConfig: { thinkingLevel: ThinkingLevel[config.gemini.thinkingLevel[role]] },
+          abortSignal: AbortSignal.timeout(Math.min(left - reserve, MAX_ATTEMPT_MS)),
         },
       });
       reached = true;
@@ -109,7 +114,10 @@ export async function generateStructured<S extends z.ZodType>(opts: {
       return { ...(await attempt(opts.role)), requests };
     }
   } catch (err) {
-    const canFallBack = opts.fallback && opts.role === "writer" && (retryable(err) || err instanceof GeminiCapReached);
+    const canFallBack =
+      opts.fallback &&
+      opts.role === "writer" &&
+      (retryable(err) || err instanceof GeminiCapReached || err instanceof GeminiOutOfTime);
     if (!canFallBack) throw err;
     return { ...(await attempt("light")), requests };
   }

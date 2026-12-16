@@ -4,7 +4,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { config } from "@/lib/config";
-import { GeminiCapReached, type ModelRole } from "@/lib/gemini";
+import { ApiError } from "@google/genai";
+import { GeminiCapReached, GeminiOutOfTime, type ModelRole } from "@/lib/gemini";
 import { localDate } from "@/lib/schedule";
 import { createXProvider } from "@/lib/sources";
 import { PRICING } from "@/lib/sources/twitterapi";
@@ -120,6 +121,16 @@ export type DigestContent = Essay & {
 };
 
 class Permanent extends Error {}
+
+/** What a failure means, in a sentence fit to show. Raw errors stay in the logs. */
+export function plainError(err: unknown): string {
+  if (err instanceof Permanent) return err.message;
+  if (err instanceof ApiError && (err.status === 503 || err.status === 500)) return "Gemini was overloaded and couldn't write the essay.";
+  if (err instanceof ApiError && err.status === 429) return "Gemini's rate limit was reached while writing.";
+  if (err instanceof GeminiOutOfTime) return "Gemini took too long to write the essay.";
+  if (err instanceof Error && err.message.length <= 200 && !err.message.startsWith("{")) return err.message;
+  return "Something went wrong while writing the digest.";
+}
 
 export async function processDigest(
   admin: Admin,
@@ -266,8 +277,8 @@ export async function processDigest(
       model: written.model,
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(`Digest ${job.id} failed (attempt ${job.attempts}):`, message);
+    const message = plainError(err);
+    console.error(`Digest ${job.id} failed (attempt ${job.attempts}):`, err instanceof Error ? err.message.slice(0, 300) : err);
     const giveUp = err instanceof Permanent || job.attempts >= config.digest.maxAttempts;
     await finish(
       giveUp
